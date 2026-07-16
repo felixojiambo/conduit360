@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: ${CONDUIT360_DB_URL}
+    username: ${CONDUIT360_DB_USERNAME}
+    password: ${CONDUIT360_DB_PASSWORD}
+
+logging:
+  structured:
+    format:
+      console: ecs
