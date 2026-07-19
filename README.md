@@ -10,7 +10,8 @@ ledgering, settlement and reconciliation.
 Prerequisites: JDK 25, Docker Desktop.
 
     docker compose -f docker-compose.local.yml up -d
-    .\mvnw.cmd -q verify
+    .\mvnw.cmd -q install -DskipTests
     .\mvnw.cmd -pl app spring-boot:run "-Dspring-boot.run.profiles=local"
 
-Health check: http://localhost:8080/actuator/health
+Health check: http://localhost:8091/actuator/health
+
