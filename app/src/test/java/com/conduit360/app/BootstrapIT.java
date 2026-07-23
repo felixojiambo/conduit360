@@ -6,28 +6,39 @@ import com.conduit360.testing.AbstractPostgresIT;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.http.ResponseEntity;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * Boots the full context against the singleton Postgres container and proves the Phase 1
  * wires: Flyway applied the baseline, the AuditService persists through to Postgres, and
  * the actuator health endpoint reports UP.
  *
- * <p>Note: audit persistence is asserted by driving {@link AuditService} directly rather
- * than by looking for the startup row. ApplicationReadyEvent-driven side effects are not
- * reliably observable under SpringBootTest, so the test owns its own write.</p>
+ * <p>Two deliberate choices, both Spring Boot 4 consequences:</p>
+ * <ul>
+ *   <li>Audit persistence is asserted by driving {@link AuditService} directly rather than
+ *       looking for the startup row. ApplicationReadyEvent side effects are not reliably
+ *       observable under SpringBootTest.</li>
+ *   <li>Health is asserted through MockMvc, not TestRestTemplate. In Boot 4 that class
+ *       moved to org.springframework.boot.resttestclient, needs an explicit dependency and
+ *       @AutoConfigureTestRestTemplate, and is heading for deprecation in favour of
+ *       RestTestClient.</li>
+ * </ul>
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest
+@AutoConfigureMockMvc
 class BootstrapIT extends AbstractPostgresIT {
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private MockMvc mockMvc;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -65,9 +76,9 @@ class BootstrapIT extends AbstractPostgresIT {
     }
 
     @Test
-    void healthEndpointReportsUp() {
-        ResponseEntity<String> response = restTemplate.getForEntity("/actuator/health", String.class);
-        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
-        assertThat(response.getBody()).contains("UP");
+    void healthEndpointReportsUp() throws Exception {
+        mockMvc.perform(get("/actuator/health"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("UP"));
     }
 }
