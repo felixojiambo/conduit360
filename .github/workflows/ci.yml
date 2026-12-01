@@ -18,6 +18,8 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+      - name: Grep gates
+        run: pwsh -File scripts/verify-gates.ps1
       - name: Build and test
         run: ./mvnw -q verify
 
