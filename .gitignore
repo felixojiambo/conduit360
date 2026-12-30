@@ -31,3 +31,14 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Secrets and key material - never committed (CLAUDE.md law 5) ###
+.env
+.env.*
+*.env
+*.pem
+*.p12
+*.cer
+*.key
+/certs/
+**/.vault/
