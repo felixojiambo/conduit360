@@ -1,4 +1,4 @@
-# conduit360 closed verification loop. v1.3
+# conduit360 closed verification loop. v1.4
 # Exit 0 = done-quality green. Anything else = not done.
 # Usage: powershell -File scripts\verify-local.ps1 [-AppPort 8091] [-SkipSmoke] [-SmokeOnly]
 #
@@ -13,6 +13,9 @@
 #       that port and sweeps orphans on that port only, so parallel worktrees can smoke
 #       on offset ports without killing each other. Infra stays shared: the compose
 #       project is pinned by name: conduit360 in docker-compose.local.yml.
+# v1.4: the app starts with -NoNewWindow and its output goes to
+#       app\target\verify-smoke-app.log. -WindowStyle Hidden used ShellExecute, which
+#       hung the boot step with no child process on a non-interactive host.
 
 param([int]$AppPort = 8091, [switch]$SkipSmoke, [switch]$SmokeOnly)
 
@@ -76,10 +79,16 @@ Step "boot app on $AppPort" {
         ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Seconds 2
 
+    # -NoNewWindow plus redirection starts via CreateProcess. -WindowStyle Hidden goes
+    # through ShellExecute, which can block forever on a non-interactive host.
+    $logDir = Join-Path (Get-Location) "app\target"
+    New-Item -ItemType Directory -Force $logDir | Out-Null
     $script:app = Start-Process -FilePath ".\mvnw.cmd" `
         -ArgumentList "-pl", "app", "spring-boot:run", "-Dspring-boot.run.profiles=local", `
             "-Dspring-boot.run.arguments=--server.port=$AppPort" `
-        -PassThru -WindowStyle Hidden
+        -RedirectStandardOutput (Join-Path $logDir "verify-smoke-app.log") `
+        -RedirectStandardError (Join-Path $logDir "verify-smoke-app.err.log") `
+        -PassThru -NoNewWindow
 
     # 150s: run recompiles the app cold when target/ was just wiped.
     # Poll via curl.exe: PS 5.1 IWR mis-handles the actuator vnd+json content type.
