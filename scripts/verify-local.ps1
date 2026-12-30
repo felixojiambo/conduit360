@@ -1,4 +1,4 @@
-# conduit360 closed verification loop. v1.4
+# conduit360 closed verification loop. v1.5
 # Exit 0 = done-quality green. Anything else = not done.
 # Usage: powershell -File scripts\verify-local.ps1 [-AppPort 8091] [-SkipSmoke] [-SmokeOnly]
 #
@@ -16,6 +16,8 @@
 # v1.4: the app starts with -NoNewWindow and its output goes to
 #       app\target\verify-smoke-app.log. -WindowStyle Hidden used ShellExecute, which
 #       hung the boot step with no child process on a non-interactive host.
+# v1.5: step 2 runs mvnw clean install so the -pl app smoke boots the sibling jars
+#       this run built, not stale ones from the local Maven repository.
 
 param([int]$AppPort = 8091, [switch]$SkipSmoke, [switch]$SmokeOnly)
 
@@ -60,9 +62,11 @@ Step "postgres healthy" {
 
 # --- 2. Full reactor build and test suite -----------------------------------
 if (-not $SmokeOnly) {
-    Step "mvnw clean verify" {
-        & .\mvnw.cmd clean verify
-        if ($LASTEXITCODE -ne 0) { throw "reactor verify failed (read the summary from the bottom)" }
+    # install, not verify: the -pl app smoke below resolves common, daraja and testing
+    # from the local Maven repository, so verify alone would boot stale sibling jars.
+    Step "mvnw clean install" {
+        & .\mvnw.cmd clean install
+        if ($LASTEXITCODE -ne 0) { throw "reactor install failed (read the summary from the bottom)" }
     }
 }
 

@@ -144,9 +144,11 @@ gh pr merge for the Bash and PowerShell tools]
 
 - Grep gates alone: powershell -File scripts\verify-gates.ps1  (seconds)
 - Full gate: powershell -File scripts\verify-local.ps1 [-AppPort 8091]
-  (grep gates, compose up + wait healthy, mvnw clean verify, boot on -AppPort, live
-  smoke proofs, stop). -SkipSmoke stops after the build; -SmokeOnly skips gates and
-  build. Final line must be VERIFY-LOCAL: GREEN.
+  (grep gates, compose up + wait healthy, mvnw clean install, boot on -AppPort, live
+  smoke proofs, stop). It installs, not just verifies: the -pl app smoke resolves
+  sibling modules from the local Maven repository and would boot stale jars.
+  -SkipSmoke stops after the build; -SmokeOnly skips gates and build. Final line must
+  be VERIFY-LOCAL: GREEN.
 - Fast gate while iterating: .\mvnw.cmd clean verify
 - READ FROM THE BOTTOM: the only success signal is the reactor summary showing every
   module SUCCESS plus the final BUILD SUCCESS line. A green "Tests run" line from an
