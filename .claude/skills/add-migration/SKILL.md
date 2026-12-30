@@ -52,4 +52,4 @@ Integer tables = jdbcTemplate.queryForObject(
 assertThat(tables).isEqualTo(2);
 ```
 
-The next migration is `V2__<description>.sql` (UNIT-1 plans `V2__platform_credentials.sql`).
+`V2__platform_credentials.sql` is the second example, proven by `CredentialVaultIT`.
