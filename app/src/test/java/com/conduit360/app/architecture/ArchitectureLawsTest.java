@@ -10,11 +10,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Executable gates for the CLAUDE.md architecture laws (G1, G3, G4, G5, G6). The grep
+ * Executable gates for the CLAUDE.md architecture laws (G1, G3 to G6, G11,
+ * G12). The grep
  * gates (G2, G7 to G10) live in scripts/verify-gates.ps1.
  *
  * <p>Classes are imported from each module's compiled output directory rather than from
@@ -50,6 +52,7 @@ class ArchitectureLawsTest {
     @Test
     void importsAreNotEmpty() {
         assertThat(production.containPackage("com.conduit360.common")).isTrue();
+        assertThat(production.containPackage("com.conduit360.daraja")).isTrue();
         assertThat(production.containPackage("com.conduit360.app")).isTrue();
         assertThat(tests.containPackage("com.conduit360.app")).isTrue();
         assertThat(tests.containPackage("com.conduit360.testing")).isTrue();
@@ -101,18 +104,39 @@ class ArchitectureLawsTest {
             .check(production);
     }
 
-    /**
-     * G6 - daraja never reaches up into app. allowEmptyShould: daraja holds only
-     * package-info today, which ArchUnit does not count as a class; importsAreNotEmpty
-     * guards the import itself against vacuous passes.
-     */
+    /** G6 - daraja never reaches up into app. */
     @Test
     void g6DarajaDoesNotDependOnApp() {
         noClasses()
             .that().resideInAPackage("com.conduit360.daraja..")
             .should().dependOnClassesThat().resideInAPackage("com.conduit360.app..")
             .because("dependency direction is app to daraja to common")
-            .allowEmptyShould(true)
+            .check(production);
+    }
+
+    /** G11 - vault implementations stay in the vault package; everyone else injects the API. */
+    @Test
+    void g11VaultImplementationsLiveInTheVaultPackage() {
+        classes()
+            .that().implement("com.conduit360.daraja.vault.CredentialVault")
+            .should().resideInAPackage("com.conduit360.app.vault..")
+            .andShould().notBePublic()
+            .because("callers depend on CredentialVault, never on how secrets are stored")
+            .check(production);
+    }
+
+    /** G12 - code that handles plaintext and keys has no way to log or print them. */
+    @Test
+    void g12VaultCodeNeverLogs() {
+        noClasses()
+            .that().resideInAnyPackage(
+                "com.conduit360.daraja.vault..", "com.conduit360.app.vault..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                "org.slf4j..", "org.apache.commons.logging..", "java.util.logging..",
+                "ch.qos.logback..", "org.apache.logging..")
+            .orShould().dependOnClassesThat().haveFullyQualifiedName("java.lang.System$Logger")
+            .orShould().dependOnClassesThat().haveFullyQualifiedName("java.io.PrintStream")
+            .because("secrets must never reach a log; vault actions are visible in audit_log")
             .check(production);
     }
 
